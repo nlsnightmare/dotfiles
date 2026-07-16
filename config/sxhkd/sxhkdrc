@@ -30,7 +30,7 @@ super + m
     alacritty -e ncmpcpp # -S visualizer
 
 super + c
-    code
+    google-chrome-stable
 
 # make sxhkd reload its configuration files:
 super + Escape

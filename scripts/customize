@@ -6,7 +6,8 @@ RG_ARGS='--only-matching --replace=$1'
 
 if [[ $1 == "font" ]]; then
 	TEXT="normal = \{ family = \"(.*?)\" ?"
-	SELECTED=`rg "$TEXT" $RG_ARGS $ALACRITTY_FILE | rofi -i -dmenu -p "Pick a font"`
+	FONT=`rg "^$TEXT" $RG_ARGS $ALACRITTY_FILE`
+	SELECTED=`rg "$TEXT" $RG_ARGS $ALACRITTY_FILE | rofi -i -dmenu -p "Pick a font: (current: $FONT)"`
 	if [[ $SELECTED == "" ]]; then
 		exit
 	fi

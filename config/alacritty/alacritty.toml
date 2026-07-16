@@ -7,18 +7,19 @@ offset = { x = 0, y = 0 }
 # normal = { family = "Fira Code Nerd Font Mono"}
 normal = { family = "JetBrainsMonoNl Nerd Font Mono", style = "Semibold"}
 # normal = { family = "Iosevka Nerd Font Mono", style = "Semibold"}
-# normal = { family = "IBM Plex Mono" }
+# normal = { family = "IBM Plex Mono", style = "Semibold" }
 # normal = { family = "Cascadia Mono" }
 
 [window]
 padding = { x = 10, y = 10}
 
 [general]
-# import = ["/home/maru/.config/alacritty/themes/catppuccin-frappe.toml"]
-# import = ["/home/maru/.config/alacritty/themes/catppuccin-mocha.toml"]
-import = ["/home/maru/.config/alacritty/themes/challenger-deep.toml"]
-# import = ["/home/maru/.config/alacritty/themes/nightfox.toml"]
-# import = ["/home/maru/.config/alacritty/themes/ayu-mirage.toml"]
-# import = ["/home/maru/.config/alacritty/themes/everblush.toml"]
-# import = ["/home/maru/.config/alacritty/themes/oxocarbon.toml"]
-# import = ["/home/maru/.config/alacritty/themes/rose-pine-dawn.toml"]
+# import = ["themes/catppuccin-frappe.toml"]
+# import = ["themes/catppuccin-latte.toml"]
+# import = ["themes/catppuccin-mocha.toml"]
+import = ["themes/challenger-deep.toml"]
+# import = ["themes/nightfox.toml"]
+# import = ["themes/ayu-mirage.toml"]
+# import = ["themes/everblush.toml"]
+# import = ["themes/oxocarbon.toml"]
+# import = ["themes/rose-pine-dawn.toml"]
