@@ -1,0 +1,13 @@
+#!/bin/bash
+# vim: set ft=bash :
+
+TMP_DB="/tmp/checkupdates-db-$USER"
+mkdir -p "$TMP_DB"
+ln -sf /var/lib/pacman/local "$TMP_DB/local" 2>/dev/null
+
+fakeroot pacman -Sy --dbpath "$TMP_DB" --logfile /dev/null &>/dev/null
+
+REPO_COUNT=`pacman -Qu --dbpath "$TMP_DB" 2>/dev/null | wc -l`
+AUR_COUNT=`paru -Qua 2>/dev/null | wc -l`
+
+echo "UPD  $REPO_COUNT |  $AUR_COUNT"
