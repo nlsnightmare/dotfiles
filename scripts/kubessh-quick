@@ -3,7 +3,8 @@
 options="bc2\n"
 options+="invoice-portal\n"
 options+="invoice-portal-dev\n"
-options+="billing"
+options+="billing\n"
+options+="billing-dev"
 
 selected=$(echo -e "$options" | rofi -dmenu -p 'Deployment' -matching fuzzy)
 if [[ $selected == 'bc2' ]]; then
@@ -18,4 +19,7 @@ elif [[ $selected == 'invoice-portal-dev' ]]; then
 elif [[ $selected == 'billing' ]]; then
   alacritty -e \
     kubectl exec -ti deployment/payment-gateway -n payment-gateway -- bash
+elif [[ $selected == 'billing-dev' ]]; then
+  alacritty -e \
+    kubectl exec --cluster=zeus -ti deployment/payment-gateway-dev -n payment-gateway -- bash
 fi

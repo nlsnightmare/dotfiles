@@ -46,7 +46,7 @@ try:
     fs_free = next(m["values"][-1][1] for m in metric("filesystem_free", start, end) if m["metric"]["mountpoint"] == "/")
     disk_perc = int(100 * (1 - float(fs_free) / float(fs_size)))
 
-    print(f"DO  {cpu_perc}% |  {disk_perc}%")
+    print(f"DigitalOcean  {cpu_perc}%   {disk_perc}%")
 except Exception as e:
     if has_internet():
         subprocess.run(["notify-send", "--icon=dialog-warning", "DO invalid response", str(e)])
