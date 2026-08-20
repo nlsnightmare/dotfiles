@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+# Group-wide GitLab pipeline status: what is running (with how long the newest
+# one has been going), what failed in the last day, and how many shared-runner
+# minutes the namespace has left this month.
+# Needs `export GITLAB_TOKEN=glpat-...` in ~/.env (read_api scope is enough).
+# --open sends the browser to the newest running pipeline (click-left in polybar);
+# the URL comes from the cache the last render wrote.
+
+import json
+import re
+import subprocess
+import sys
+import time
+import webbrowser
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import requests
+
+ENV       = Path.home() / ".env"
+URL_CACHE = Path.home() / ".cache" / "gitlab-pipeline-url"
+MIN_CACHE = Path.home() / ".cache" / "gitlab-minutes.json"
+GRAPHQL   = "https://gitlab.com/api/graphql"
+REST      = "https://gitlab.com/api/v4"
+
+GROUP        = "itlabgr"
+FAILED_HOURS = 24
+NAME_LIMIT   = 24
+MAX_NAMES    = 2
+MINUTES_TTL  = 900
+MINUTES_WARN = 60
+
+ALL_CLEAR_LABEL = "All Clear!"
+
+GITLAB_ICON    = ""   # fa-brands gitlab
+RUNNING_ICON   = ""   # fa-solid hourglass-half
+FAILED_ICON    = ""   # fa-solid fire
+MINUTES_ICON   = ""   # fa-solid clock
+NO_TOKEN_LABEL = "no GITLAB_TOKEN in ~/.env"
+
+PIPELINES_QUERY = """
+query($group: ID!, $since: Time!, $after: String) {
+  group(fullPath: $group) {
+    projects(includeSubgroups: true, first: 100, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        running: pipelines(status: RUNNING, first: 1) {
+          count
+          nodes { createdAt startedAt path project { name } }
+        }
+        failed: pipelines(status: FAILED, updatedAfter: $since, first: 1) {
+          count
+          nodes { createdAt path project { name } }
+        }
+      }
+    }
+  }
+}
+"""
+
+USAGE_QUERY = """
+query($namespace: NamespaceID!) {
+  ciMinutesUsage(namespaceId: $namespace, first: 1) {
+    nodes { monthIso8601 minutes }
+  }
+}
+"""
+
+
+def token():
+    try:
+        match = re.search(r"^export GITLAB_TOKEN=(.+)$", ENV.read_text(), re.MULTILINE)
+    except OSError:
+        return ""
+    if not match:
+        return ""
+    return match.group(1).strip().strip('"').strip("'")
+
+
+def headers():
+    return {"Authorization": f"Bearer {token()}"}
+
+
+def graphql(query, variables):
+    resp = requests.post(GRAPHQL, json={"query": query, "variables": variables}, headers=headers(), timeout=15).json()
+    if resp.get("errors"):
+        raise RuntimeError(resp["errors"][0]["message"])
+    return resp["data"]
+
+
+def projects():
+    since = (datetime.now(timezone.utc) - timedelta(hours=FAILED_HOURS)).isoformat()
+    after = None
+
+    while True:
+        group = graphql(PIPELINES_QUERY, {"group": GROUP, "since": since, "after": after})["group"]
+        if not group:
+            raise RuntimeError(f"group {GROUP} not visible to this token")
+
+        page = group["projects"]
+        yield from page["nodes"]
+
+        if not page["pageInfo"]["hasNextPage"]:
+            return
+        after = page["pageInfo"]["endCursor"]
+
+
+def minutes_left():
+    try:
+        cached = json.loads(MIN_CACHE.read_text())
+        if time.time() - cached["at"] < MINUTES_TTL:
+            return cached["left"]
+    except Exception:
+        pass
+
+    left = fetch_minutes_left()
+    MIN_CACHE.write_text(json.dumps({"at": time.time(), "left": left}))
+    return left
+
+
+def fetch_minutes_left():
+    # The monthly quota lives on the REST group payload; only the usage side is
+    # exposed over GraphQL, so it takes both to get a remaining figure.
+    group = requests.get(f"{REST}/groups/{GROUP}", headers=headers(), timeout=15).json()
+    limit = (group.get("shared_runners_minutes_limit") or 0) + (group.get("extra_shared_runners_minutes_limit") or 0)
+    if not limit:
+        return None
+
+    nodes = graphql(USAGE_QUERY, {"namespace": f"gid://gitlab/Group/{group['id']}"})["ciMinutesUsage"]["nodes"]
+    month = datetime.now(timezone.utc).strftime("%Y-%m-01")
+    for node in nodes:
+        if node["monthIso8601"] == month:
+            return max(limit - node["minutes"], 0)
+    return limit
+
+
+def duration(pipeline):
+    started = pipeline["startedAt"] or pipeline["createdAt"]
+    minutes = max(int((datetime.now(timezone.utc) - datetime.fromisoformat(started)).total_seconds() // 60), 0)
+    if minutes < 60:
+        return f"{minutes}m"
+    return f"{minutes // 60}h{minutes % 60:02d}m"
+
+
+def name(pipeline):
+    label = pipeline["project"]["name"]
+    if len(label) > NAME_LIMIT:
+        return label[:NAME_LIMIT - 1] + "…"
+    return label
+
+
+def newest_first(pipelines):
+    return sorted(pipelines, key=lambda pipeline: pipeline["createdAt"], reverse=True)
+
+
+def names(pipelines, suffix=""):
+    labels = [name(pipeline) for pipeline in newest_first(pipelines)]
+    labels[0] += suffix
+    extra = len(labels) - MAX_NAMES
+    if extra > 0:
+        labels = labels[:MAX_NAMES] + [f"+{extra}"]
+    return ", ".join(labels)
+
+
+def segment(icon, count, pipelines, suffix=""):
+    if count == 1:
+        return f"{icon} {names(pipelines, suffix)}"
+    return f"{icon} ({count}) {names(pipelines, suffix)}"
+
+
+def render():
+    # Each project contributes only its newest pipeline per state, so a project
+    # building three branches still lists its name once.
+    totals = {"running": 0, "failed": 0}
+    found = {"running": [], "failed": []}
+
+    for project in projects():
+        for state in totals:
+            totals[state] += project[state]["count"]
+            found[state].extend(project[state]["nodes"])
+
+    running_for = ""
+    if found["running"]:
+        newest = newest_first(found["running"])[0]
+        running_for = " " + duration(newest)
+        URL_CACHE.write_text("https://gitlab.com" + newest["path"])
+
+    parts = []
+    prefix = f"{GITLAB_ICON}  "
+
+    if not found["running"] and not found["failed"]:
+        parts.append(ALL_CLEAR_LABEL)
+    elif found["running"]:
+        parts.append(segment(RUNNING_ICON, totals["running"], found["running"], running_for))
+    else:
+        # Nothing building, so the failures carry the line on their own.
+        prefix = ""
+
+    if found["failed"]:
+        parts.append(segment(FAILED_ICON, totals["failed"], found["failed"]))
+
+    # The quota only earns bar space once it is nearly out.
+    left = minutes_left()
+    if left is not None and left < MINUTES_WARN:
+        parts.append(f"{MINUTES_ICON} {left}m")
+
+    return prefix + "  ".join(parts)
+
+
+if "--open" in sys.argv:
+    try:
+        webbrowser.open(URL_CACHE.read_text().strip())
+    except OSError:
+        webbrowser.open(f"https://gitlab.com/{GROUP}")
+    raise SystemExit
+
+if not token():
+    print(f"{GITLAB_ICON}  {NO_TOKEN_LABEL}")
+    raise SystemExit
+
+try:
+    print(render())
+except Exception as error:
+    subprocess.run(["notify-send", "--icon=dialog-warning", "GitLab pipelines", str(error)])
+    print(f"{GITLAB_ICON}  {RUNNING_ICON} (?)  {FAILED_ICON} (?)")

@@ -96,12 +96,21 @@ function config {
 	fi
 	selected=`fd --type directory --type symlink --max-depth 1 --base-directory $XDG_CONFIG_HOME | fzf --prompt='Select a Project: '`
 
+
 	if [[ -z $selected ]]; then
 		return
 	fi
 
 	cd $XDG_CONFIG_HOME/$selected
 
+}
+
+
+function k8-once { 
+	kubectl delete pod/tmp;
+	kubectl run tmp --rm -it \
+		--overrides='{"spec":{"imagePullSecrets":[{"name":"my-docker-credentials"}]}}' \
+		--image="registry.gitlab.com/itlabgr/${1}:latest" -- $2
 }
 
 function project {

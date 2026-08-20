@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+# Progress bar for a Claude Code rate-limit window; --toggle switches the
+# displayed window between 5h and 7d (bound to click-left in polybar).
+# --loop keeps printing on change, so polybar (tail = true) reacts to a click
+# without waiting for a poll interval (it re-checks every POLL_SECONDS).
+# Source: ~/.cache/claude-rate-limits.json, written by the statusline command
+# (~/.claude/statusline-command.sh) from Claude Code's `rate_limits` input --
+# the same numbers `/usage` shows. It only refreshes while a session is open.
+
+import json
+import sys
+import time
+from pathlib import Path
+
+CACHE     = Path.home() / ".cache" / "claude-rate-limits.json"
+MODE_FILE = Path.home() / ".cache" / "claude-usage-mode"
+
+WINDOWS = ["five_hour", "seven_day"]
+TAGS    = {"five_hour": "5h", "seven_day": "7d"}
+
+BAR_SEGMENTS  = 5
+FILLED_CHAR   = "▰"
+EMPTY_CHAR    = "▱"
+NO_DATA_LABEL = "No Active Sessions "
+POLL_SECONDS  = 1
+
+CRITICAL_PERCENT = 80
+WARNING_PERCENT  = 60
+
+CRITICAL_COLOR = "#e11d48"
+WARNING_COLOR  = "#f97316"
+NORMAL_COLOR   = "#f0f9ff"
+
+
+def mode():
+    try:
+        name = MODE_FILE.read_text().strip()
+    except Exception:
+        name = ""
+    if name in WINDOWS:
+        return name
+    return WINDOWS[0]
+
+
+def window(name):
+    try:
+        w = json.loads(CACHE.read_text())[name]
+        return w if w["resets_at"] > time.time() else None
+    except Exception:
+        return None
+
+
+def percent(w):
+    return min(round(w["used_percentage"]), 100)
+
+
+def bar(w):
+    filled = percent(w) * BAR_SEGMENTS // 100
+    return FILLED_CHAR * filled + EMPTY_CHAR * (BAR_SEGMENTS - filled)
+
+
+def time_left(w):
+    minutes = round((w["resets_at"] - time.time()) / 60)
+    if minutes < 60:
+        return f"{minutes}m"
+    if minutes < 1440:
+        return f"{minutes // 60}h{minutes % 60:02d}m"
+    return f"{minutes // 1440}d{minutes % 1440 // 60}h"
+
+
+def render():
+    name = mode()
+    block = window(name)
+
+    if not block:
+        return f" {TAGS[name]} {NO_DATA_LABEL}"
+
+    if percent(block) > CRITICAL_PERCENT:
+        color = CRITICAL_COLOR
+    elif percent(block) > WARNING_PERCENT:
+        color = WARNING_COLOR
+    else:
+        color = NORMAL_COLOR
+
+    remaining = ""
+    if percent(block) >= CRITICAL_PERCENT:
+        remaining = f" ({time_left(block)} left)"
+
+    return f" {TAGS[name]} %{{F{color}}}{bar(block)}%{{F-}} {percent(block)}%{remaining} "
+
+
+if "--toggle" in sys.argv:
+    MODE_FILE.write_text(WINDOWS[mode() == WINDOWS[0]])
+    raise SystemExit
+
+if "--loop" in sys.argv:
+    previous = None
+    while True:
+        line = render()
+        if line != previous:
+            print(line, flush=True)
+            previous = line
+        time.sleep(POLL_SECONDS)
+
+print(render())
