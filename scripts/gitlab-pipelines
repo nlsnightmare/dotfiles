@@ -3,8 +3,9 @@
 # one has been going), what failed in the last day, and how many shared-runner
 # minutes the namespace has left this month.
 # Needs `export GITLAB_TOKEN=glpat-...` in ~/.env (read_api scope is enough).
-# --open sends the browser to the newest running pipeline (click-left in polybar);
-# the URL comes from the cache the last render wrote.
+# --open (click-left in polybar) follows whatever the bar is showing: the newest
+# running pipeline, else the newest failure, else the group's project list. The
+# URL comes from the cache the last render wrote.
 
 import json
 import re
@@ -22,6 +23,7 @@ URL_CACHE = Path.home() / ".cache" / "gitlab-pipeline-url"
 MIN_CACHE = Path.home() / ".cache" / "gitlab-minutes.json"
 GRAPHQL   = "https://gitlab.com/api/graphql"
 REST      = "https://gitlab.com/api/v4"
+GROUP_URL = "https://gitlab.com/{}"
 
 GROUP        = "itlabgr"
 FAILED_HOURS = 24
@@ -50,7 +52,10 @@ query($group: ID!, $since: Time!, $after: String) {
         }
         failed: pipelines(status: FAILED, updatedAfter: $since, first: 1) {
           count
-          nodes { createdAt path project { name } }
+          nodes {
+            createdAt path project { name }
+            jobs(statuses: [FAILED], retried: false, first: 3) { nodes { webPath allowFailure } }
+          }
         }
       }
     }
@@ -168,6 +173,24 @@ def segment(icon, count, pipelines, suffix=""):
     return f"{icon} ({count}) {names(pipelines, suffix)}"
 
 
+def failed_job(pipeline):
+    # Land on the job that actually broke, not the pipeline overview. Jobs marked
+    # allow_failure did not cause the failure, so they are poor landing spots.
+    for job in pipeline.get("jobs", {}).get("nodes", []):
+        if not job["allowFailure"]:
+            return job["webPath"]
+    return None
+
+
+def target(found):
+    # Click-left lands on whatever the bar is currently showing.
+    for state in ("running", "failed"):
+        if found[state]:
+            newest = newest_first(found[state])[0]
+            return "https://gitlab.com" + (failed_job(newest) or newest["path"])
+    return GROUP_URL.format(GROUP)
+
+
 def render():
     # Each project contributes only its newest pipeline per state, so a project
     # building three branches still lists its name once.
@@ -181,9 +204,8 @@ def render():
 
     running_for = ""
     if found["running"]:
-        newest = newest_first(found["running"])[0]
-        running_for = " " + duration(newest)
-        URL_CACHE.write_text("https://gitlab.com" + newest["path"])
+        running_for = " " + duration(newest_first(found["running"])[0])
+    URL_CACHE.write_text(target(found))
 
     parts = []
     prefix = f"{GITLAB_ICON}  "
@@ -211,7 +233,7 @@ if "--open" in sys.argv:
     try:
         webbrowser.open(URL_CACHE.read_text().strip())
     except OSError:
-        webbrowser.open(f"https://gitlab.com/{GROUP}")
+        webbrowser.open(GROUP_URL.format(GROUP))
     raise SystemExit
 
 if not token():
