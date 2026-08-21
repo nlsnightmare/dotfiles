@@ -5,7 +5,8 @@
 # without waiting for a poll interval (it re-checks every POLL_SECONDS).
 # Source: ~/.cache/claude-rate-limits.json, written by the statusline command
 # (~/.claude/statusline-command.sh) from Claude Code's `rate_limits` input --
-# the same numbers `/usage` shows. It only refreshes while a session is open.
+# the same numbers `/usage` shows. It only refreshes while a session is open,
+# so an idle 5h window falls back to the 7d one, which outlives it.
 
 import json
 import sys
@@ -15,21 +16,18 @@ from pathlib import Path
 CACHE     = Path.home() / ".cache" / "claude-rate-limits.json"
 MODE_FILE = Path.home() / ".cache" / "claude-usage-mode"
 
-WINDOWS = ["five_hour", "seven_day"]
-TAGS    = {"five_hour": "5h", "seven_day": "7d"}
+WINDOWS  = ["five_hour", "seven_day"]
+FALLBACK = "seven_day"
+TAGS     = {"five_hour": "5h", "seven_day": "7d"}
 
-BAR_SEGMENTS  = 5
-FILLED_CHAR   = "▰"
-EMPTY_CHAR    = "▱"
+SEGMENTS      = 5
+FILLED, EMPTY = "▰", "▱"
 NO_DATA_LABEL = "No Active Sessions "
 POLL_SECONDS  = 1
 
 CRITICAL_PERCENT = 80
-WARNING_PERCENT  = 60
-
-CRITICAL_COLOR = "#e11d48"
-WARNING_COLOR  = "#f97316"
-NORMAL_COLOR   = "#f0f9ff"
+# (minimum percent, color), highest first -- the first match wins.
+COLORS = [(CRITICAL_PERCENT, "#e11d48"), (60, "#f97316"), (0, "#f0f9ff")]
 
 
 def mode():
@@ -37,30 +35,24 @@ def mode():
         name = MODE_FILE.read_text().strip()
     except Exception:
         name = ""
-    if name in WINDOWS:
-        return name
-    return WINDOWS[0]
+    return name if name in WINDOWS else WINDOWS[0]
 
 
-def window(name):
+def live_window(name):
+    """(block, tag) for the wanted window, the fallback, or (None, tag)."""
     try:
-        w = json.loads(CACHE.read_text())[name]
-        return w if w["resets_at"] > time.time() else None
+        data = json.loads(CACHE.read_text())
     except Exception:
-        return None
+        data = {}
+    for candidate in (name, FALLBACK):
+        block = data.get(candidate)
+        if block and block["resets_at"] > time.time():
+            return block, candidate
+    return None, name
 
 
-def percent(w):
-    return min(round(w["used_percentage"]), 100)
-
-
-def bar(w):
-    filled = percent(w) * BAR_SEGMENTS // 100
-    return FILLED_CHAR * filled + EMPTY_CHAR * (BAR_SEGMENTS - filled)
-
-
-def time_left(w):
-    minutes = round((w["resets_at"] - time.time()) / 60)
+def time_left(block):
+    minutes = round((block["resets_at"] - time.time()) / 60)
     if minutes < 60:
         return f"{minutes}m"
     if minutes < 1440:
@@ -69,28 +61,24 @@ def time_left(w):
 
 
 def render():
-    name = mode()
-    block = window(name)
-
+    block, name = live_window(mode())
     if not block:
         return f" {TAGS[name]} {NO_DATA_LABEL}"
 
-    if percent(block) > CRITICAL_PERCENT:
-        color = CRITICAL_COLOR
-    elif percent(block) > WARNING_PERCENT:
-        color = WARNING_COLOR
-    else:
-        color = NORMAL_COLOR
+    percent = min(round(block["used_percentage"]), 100)
+    filled  = percent * SEGMENTS // 100
+    bar     = FILLED * filled + EMPTY * (SEGMENTS - filled)
+    color   = next(c for floor, c in COLORS if percent >= floor)
 
     remaining = ""
-    if percent(block) >= CRITICAL_PERCENT:
+    if percent >= CRITICAL_PERCENT:
         remaining = f" ({time_left(block)} left)"
 
-    return f" {TAGS[name]} %{{F{color}}}{bar(block)}%{{F-}} {percent(block)}%{remaining} "
+    return f" {TAGS[name]} %{{F{color}}}{bar}%{{F-}} {percent}%{remaining} "
 
 
 if "--toggle" in sys.argv:
-    MODE_FILE.write_text(WINDOWS[mode() == WINDOWS[0]])
+    MODE_FILE.write_text(next(w for w in WINDOWS if w != mode()))
     raise SystemExit
 
 if "--loop" in sys.argv:

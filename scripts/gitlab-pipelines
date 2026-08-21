@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Group-wide GitLab pipeline status: what is running (with how long the newest
-# one has been going), what failed in the last day, and how many shared-runner
+# one has been going), which projects' latest pipeline failed, and how many shared-runner
 # minutes the namespace has left this month.
 # Needs `export GITLAB_TOKEN=glpat-...` in ~/.env (read_api scope is enough).
 # --open (click-left in polybar) follows whatever the bar is showing: the newest
@@ -32,7 +32,7 @@ MAX_NAMES    = 2
 MINUTES_TTL  = 900
 MINUTES_WARN = 60
 
-ALL_CLEAR_LABEL = "All Clear!"
+IDLE_LABEL      = "Gitlab"
 
 GITLAB_ICON    = ""   # fa-brands gitlab
 RUNNING_ICON   = ""   # fa-solid hourglass-half
@@ -41,19 +41,21 @@ MINUTES_ICON   = ""   # fa-solid clock
 NO_TOKEN_LABEL = "no GITLAB_TOKEN in ~/.env"
 
 PIPELINES_QUERY = """
-query($group: ID!, $since: Time!, $after: String) {
+query($group: ID!, $after: String) {
   group(fullPath: $group) {
     projects(includeSubgroups: true, first: 100, after: $after) {
       pageInfo { hasNextPage endCursor }
       nodes {
         running: pipelines(status: RUNNING, first: 1) {
           count
-          nodes { createdAt startedAt path project { name } }
-        }
-        failed: pipelines(status: FAILED, updatedAfter: $since, first: 1) {
-          count
           nodes {
-            createdAt path project { name }
+            createdAt startedAt path project { name }
+            runningJobs: jobs(statuses: [RUNNING], first: 1) { nodes { stage { name } } }
+          }
+        }
+        latest: pipelines(first: 1) {
+          nodes {
+            status createdAt path project { name }
             jobs(statuses: [FAILED], retried: false, first: 3) { nodes { webPath allowFailure } }
           }
         }
@@ -94,11 +96,10 @@ def graphql(query, variables):
 
 
 def projects():
-    since = (datetime.now(timezone.utc) - timedelta(hours=FAILED_HOURS)).isoformat()
     after = None
 
     while True:
-        group = graphql(PIPELINES_QUERY, {"group": GROUP, "since": since, "after": after})["group"]
+        group = graphql(PIPELINES_QUERY, {"group": GROUP, "after": after})["group"]
         if not group:
             raise RuntimeError(f"group {GROUP} not visible to this token")
 
@@ -141,10 +142,19 @@ def fetch_minutes_left():
 
 def duration(pipeline):
     started = pipeline["startedAt"] or pipeline["createdAt"]
-    minutes = max(int((datetime.now(timezone.utc) - datetime.fromisoformat(started)).total_seconds() // 60), 0)
-    if minutes < 60:
-        return f"{minutes}m"
-    return f"{minutes // 60}h{minutes % 60:02d}m"
+    seconds = max(int((datetime.now(timezone.utc) - datetime.fromisoformat(started)).total_seconds()), 0)
+    if seconds < 60:
+        return f"{seconds}s"
+    if seconds < 3600:
+        return f"{seconds // 60}m{seconds % 60:02d}s"
+    return f"{seconds // 3600}h{seconds % 3600 // 60:02d}m"
+
+
+def stage(pipeline):
+    # Alias-keyed so failed_job() keeps seeing "jobs" as the failed-jobs list only.
+    for job in pipeline["runningJobs"]["nodes"]:
+        return " " + job["stage"]["name"]
+    return ""
 
 
 def name(pipeline):
@@ -182,6 +192,16 @@ def failed_job(pipeline):
     return None
 
 
+def latest_failure(project):
+    # Only a project's newest pipeline counts: an older failure that a later green
+    # run already replaced is not worth bar space, and neither is a stale one.
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=FAILED_HOURS)
+    for pipeline in project["latest"]["nodes"]:
+        if pipeline["status"] == "FAILED" and datetime.fromisoformat(pipeline["createdAt"]) > cutoff:
+            return pipeline
+    return None
+
+
 def target(found):
     # Click-left lands on whatever the bar is currently showing.
     for state in ("running", "failed"):
@@ -198,25 +218,29 @@ def render():
     found = {"running": [], "failed": []}
 
     for project in projects():
-        for state in totals:
-            totals[state] += project[state]["count"]
-            found[state].extend(project[state]["nodes"])
+        totals["running"] += project["running"]["count"]
+        found["running"].extend(project["running"]["nodes"])
+        failure = latest_failure(project)
+        if failure:
+            found["failed"].append(failure)
+    totals["failed"] = len(found["failed"])
 
     running_for = ""
     if found["running"]:
-        running_for = " " + duration(newest_first(found["running"])[0])
+        newest = newest_first(found["running"])[0]
+        running_for = f"{stage(newest)} {duration(newest)}"
     URL_CACHE.write_text(target(found))
 
+    # The logo only earns space when there is nothing else to say; otherwise the
+    # per-state icons already identify the module.
     parts = []
-    prefix = f"{GITLAB_ICON}  "
+    prefix = ""
 
     if not found["running"] and not found["failed"]:
-        parts.append(ALL_CLEAR_LABEL)
+        prefix = f"{GITLAB_ICON}  "
+        parts.append(IDLE_LABEL)
     elif found["running"]:
         parts.append(segment(RUNNING_ICON, totals["running"], found["running"], running_for))
-    else:
-        # Nothing building, so the failures carry the line on their own.
-        prefix = ""
 
     if found["failed"]:
         parts.append(segment(FAILED_ICON, totals["failed"], found["failed"]))
@@ -243,5 +267,5 @@ if not token():
 try:
     print(render())
 except Exception as error:
-    subprocess.run(["notify-send", "--icon=dialog-warning", "GitLab pipelines", str(error)])
+    # subprocess.run(["notify-send", "--icon=dialog-warning", "GitLab pipelines", str(error)])
     print(f"{GITLAB_ICON}  {RUNNING_ICON} (?)  {FAILED_ICON} (?)")

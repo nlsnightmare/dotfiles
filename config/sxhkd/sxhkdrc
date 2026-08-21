@@ -1,11 +1,8 @@
 super + Return
 	alacritty
 
-# program launcher
-# using rofi themes from here:
-# https://github.com/adi1090x/rofi
 super + space
-   rofi -show drun 
+	vicinae open
 
 super + a
    /home/maru/.scripts/quick-launch
@@ -20,10 +17,10 @@ super + comma
     mpc -q prev
 
 super + d
-   rofi -show drun
+	vicinae open
 
 super + p
-   rofi -modi "clipboard:greenclip print" -show clipboard -run-command '{cmd}'
+	vicinae vicinae://launch/clipboard/history
 
 
 super + m

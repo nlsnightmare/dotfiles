@@ -1,15 +1,92 @@
-#!/bin/bash
+#!/usr/bin/env python3
+"""Overview of the local work repos: a summary banner plus the repos needing attention."""
+import os, re, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
-output=""
-for d in ~/Documents/work/*/; do
-  cd $d
-  status=$(git status 2>/dev/null)
-  if [[ $? -eq 0 ]]; then
-    status=$(echo -e "$status" | head -n2 | tail -n1)
-    # echo "$d: $status"
-    output="$output\n$d: $status"
-  fi
-  cd ..
-done
+WORK = Path(os.environ.get("WORK_DIR", Path.home() / "Documents/work"))
 
-printf "$output" | grep -E "behind|ahead"
+# Font Awesome glyphs, by codepoint so they survive any editing round-trip.
+DOWN, UP, PEN, PLUS, CHECK, WARN, FOLDER, BRANCH = (
+    chr(c) for c in (0xF063, 0xF062, 0xF040, 0xF067, 0xF00C, 0xF071, 0xF07B, 0xF126)
+)
+RESET, BOLD, DIM = "\033[0m", "\033[1m", "\033[2m"
+RED, GREEN, YELLOW, MAGENTA, CYAN = ("\033[3%dm" % n for n in (1, 2, 3, 5, 6))
+
+ANSI = re.compile(r"\033\[[0-9;]*m")
+
+
+def pad(s, w):
+    return s + " " * max(0, w - len(ANSI.sub("", s)))
+
+
+def git(repo, *args):
+    r = subprocess.run(("git", "-C", str(repo)) + args, capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def fetch(repo):
+    subprocess.run(("git", "-C", str(repo), "fetch", "--quiet", "--all"), capture_output=True)
+
+
+def scan(repo):
+    branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    if branch is None:
+        return None
+    counts = git(repo, "rev-list", "--left-right", "--count", "@{upstream}...HEAD")
+    behind, ahead = map(int, counts.split()) if counts else (0, 0)
+    lines = (git(repo, "status", "--porcelain") or "").splitlines()
+    untracked = sum(1 for l in lines if l.startswith("??"))
+    return dict(name=repo.name, branch=branch, behind=behind, ahead=ahead,
+                dirty=len(lines) - untracked, untracked=untracked, upstream=counts is not None)
+
+
+# Each badge gets its own column so the numbers line up down the page.
+BADGES = [("behind", 0xF063, CYAN), ("ahead", 0xF062, GREEN),
+          ("dirty", 0xF040, YELLOW), ("untracked", 0xF067, MAGENTA)]
+
+
+def main():
+    show_all = {"-a", "--all"} & set(sys.argv[1:])
+    dirs = sorted(d for d in WORK.iterdir() if d.is_dir())
+
+    with ThreadPoolExecutor(16) as pool:
+        if {"-f", "--fetch"} & set(sys.argv[1:]):
+            list(pool.map(fetch, dirs))
+        repos = [r for r in pool.map(scan, dirs) if r]
+
+    if not repos:
+        print(f"{RED}{WARN} no git repos under {WORK}{RESET}")
+        return 1
+
+    def stale(r):
+        return r["behind"] or r["ahead"] or r["dirty"] or r["untracked"] or not r["upstream"]
+
+    counts = [(FOLDER, len(repos), ""), (DOWN, sum(1 for r in repos if r["behind"]), CYAN),
+              (UP, sum(1 for r in repos if r["ahead"]), GREEN),
+              (PEN, sum(1 for r in repos if r["dirty"] or r["untracked"]), YELLOW),
+              (CHECK, sum(1 for r in repos if not stale(r)), GREEN)]
+    print("   ".join(f"{c}{i} {n}{RESET}" for i, n, c in counts if n))
+
+    rows = repos if show_all else [r for r in repos if stale(r)]
+    rows.sort(key=lambda r: (-r["behind"] - r["ahead"], -r["dirty"] - r["untracked"], r["name"]))
+    if not rows:
+        return 0
+
+    widths = {k: max((len(str(r[k])) for r in rows if r[k]), default=0) for k, _, _ in BADGES}
+    name_w = max(len(r["name"]) for r in rows)
+    marks = any(not stale(r) for r in rows)
+    print()
+    for r in rows:
+        cells = [f"{c}{chr(g)} {r[k]:>{widths[k]}}{RESET}" if r[k] else " " * (widths[k] + 2)
+                 for k, g, c in BADGES if widths[k]]
+        mark = (f"{GREEN}{CHECK}{RESET} " if not stale(r) else "  ") if marks else ""
+        tail = f"{DIM}{BRANCH} {r['branch']}{RESET}"
+        if not r["upstream"]:
+            tail += f"  {RED}{WARN} no upstream{RESET}"
+        print(f"  {mark}{BOLD}{pad(r['name'], name_w)}{RESET}  " + "  ".join(cells) + f"  {tail}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
