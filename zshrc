@@ -1,21 +1,4 @@
-export ZSH=$HOME/.oh-my-zsh
-export PATH=$PATH:.
-export PATH=$PATH:~/.local/bin
-export PATH=$PATH:~/.cargo/bin
-export PATH=$PATH:~/.scripts/colors
-export PATH=$PATH:~/.scripts/
-export PATH=$PATH:~/.gem/ruby/2.7.0/bin
-export PATH=$PATH:~/.local/share/gem/ruby/3.0.0/bin
-export PATH=$PATH:~/.config/composer/vendor/bin
-export PATH=$PATH:~/.dotnet/tools
-
-export NOTES=~/Documents/notes
-export WORK_DIRECTORY=~/Documents/work
-export XDG_CONFIG_HOME=~/.config
-export FVM_CACHE_PATH=~/fvm/default/bin
-
-
-# Install possibly missing zsh plugins
+# Install possibly missing zsh 
 if [[ ! -d ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-autosuggestions ]]; then
   git clone https://github.com/zsh-users/zsh-autosuggestions ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-autosuggestions
 fi
@@ -29,27 +12,6 @@ if [[ ! -d ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-syntax-highlighting ]]
   git clone https://github.com/zsh-users/zsh-syntax-highlighting.git ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-syntax-highlighting
 fi
 
-
-
-# Android stuff
-export ANDROID_SDK_ROOT="/home/maru/Android/Sdk"
-export ANDROID_HOME="/home/maru/Android/Sdk"
-export CAPACITOR_ANDROID_STUDIO_PATH="/usr/bin/android-studio"
-
-# export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
-export DOTNET_ROOT=$(dirname $(realpath $(which dotnet)))
-export DOTNET_ENVIRONMENT=Development
-
-# see https://github.com/dotnet/aspnetcore/issues/38798
-export DOTNET_WATCH_RESTART_ON_RUDE_EDIT=1
-export CHROME_EXECUTABLE=google-chrome-stable
-export FZF_DEFAULT_COMMAND='fd --type f --strip-cwd-prefix'
-export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
-export HISTFILESIZE=100000
-
-# force typescirpt to use fs events, should result in
-# lower idle cpu usage
-export TSC_WATCHFILE=UseFsEventsWithFallbackDynamicPolling
 
 ZSH_THEME="robbyrussell"
 # ZSH_THEME=wedisagree
@@ -69,14 +31,9 @@ autoload -U compinit && compinit
 source $ZSH/oh-my-zsh.sh
 
 COMPLETION_WAITING_DOTS="false"
-
-
 bindkey '^ ' autosuggest-execute
-
 HYPHEN_INSENSITIVE="true"
 
-# Make ranger use nvim
-VISUAL=nvim; export VISUAL EDITOR=nvim; export EDITOR
 
 function ysong {
 	yt-dlp --extract-audio --audio-format mp3 --audio-quality 0 $@
