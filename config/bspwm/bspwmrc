@@ -6,21 +6,18 @@ bspc monitor HDMI-A-0 -d 6 7 8 9 0
 xrandr --output DisplayPort-0 --right-of HDMI-A-0 --mode 2560x1440 --primary
 
 killall polybar
-polybar top-left -r &
-polybar bspwm2 -r &
+polybar basic -r &
+polybar monitoring -r &
 
 feh --bg-fill ~/Pictures/squares.png
 
+
 # the system is booting
 if [[ $1 != "--reload" ]]; then
-
   sxhkd &
   unclutter --timeout 3 &
   kdeconnect-indicator &
   picom --daemon --backend glx --config ~/.config/picom/picom.conf
-
-
-
 
   # required for idea
   wmname compiz
@@ -46,7 +43,13 @@ bspc config borderless_monocle false
 bspc config focus_follows_pointer true
 bspc config automatic_scheme alternate
 
+# super + left-drag to move, right-drag to resize
+bspc config pointer_modifier mod4
+bspc config pointer_action1 move
+bspc config pointer_action3 resize_corner
+
 bspc rule -a Gimp state=floating follow=on
+bspc rule -a RetroArch state=fullscreen
 
 notify-send "bspwm" "done!"
 

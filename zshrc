@@ -187,16 +187,14 @@ if [[ -f ~/.fzf.zsh ]]; then
   source ~/.fzf.zsh
 else
 	echo "Generating fzf zsh completions..."
- fzf --zsh > ~/.fzf.zsh
+	fzf --zsh > ~/.fzf.zsh
 fi
 
 autoload -Uz compinit
 zstyle ':completion:*' menu select
 fpath+=~/.zfunc
 
-
-# too slow
-# source /usr/share/nvm/init-nvm.sh
-
 [[ -f /home/maru/.config/.dart-cli-completion/zsh-config.zsh ]] && . /home/maru/.config/.dart-cli-completion/zsh-config.zsh || true
-fastfetch
+if [[ ! $SSH_CLIENT ]]; then
+	fastfetch
+fi

@@ -20,7 +20,7 @@ WINDOWS  = ["five_hour", "seven_day"]
 FALLBACK = "seven_day"
 TAGS     = {"five_hour": "5h", "seven_day": "7d"}
 
-SEGMENTS      = 5
+SEGMENTS      = 10
 FILLED, EMPTY = "▰", "▱"
 NO_DATA_LABEL = "No Active Sessions "
 POLL_SECONDS  = 1

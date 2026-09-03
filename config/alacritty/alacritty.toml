@@ -5,10 +5,10 @@ TERM = "xterm-256color"
 size   = 10.0
 offset = { x = 0, y = 0 }
 # normal = { family = "Fira Code Nerd Font Mono"}
-normal = { family = "JetBrainsMonoNl Nerd Font Mono", style = "Semibold"}
+# normal = { family = "JetBrainsMonoNl Nerd Font Mono", style = "Semibold"}
 # normal = { family = "Iosevka Nerd Font Mono", style = "Semibold"}
 # normal = { family = "IBM Plex Mono", style = "Semibold" }
-# normal = { family = "Cascadia Mono" }
+normal = { family = "Cascadia Mono" }
 
 [window]
 padding = { x = 10, y = 10}
