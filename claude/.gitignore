@@ -1,0 +1,11 @@
+*
+!.gitignore
+!CLAUDE.md
+!settings.json
+!keybindings.json
+!statusline-command.sh
+!hooks/
+!skills/
+!hooks/**
+!skills/**
+skills/synced/
