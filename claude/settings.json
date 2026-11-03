@@ -1,4 +1,8 @@
 {
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
   "permissions": {
     "deny": [
       "Bash(git push*)",
@@ -13,12 +17,25 @@
       "Read(~/.local/share/keyrings/**)",
       "Read(~/.env)",
       "Read(~/.zsh_history)",
-      "Read(~/.bash_history)"
+      "Read(~/.bash_history)",
+      "Bash(*db:wipe*)"
     ],
     "defaultMode": "auto"
   },
   "model": "opus",
-  "hooks": {},
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash /home/maru/.claude/hooks/notify-done.sh",
+            "async": true
+          }
+        ]
+      }
+    ]
+  },
   "statusLine": {
     "type": "command",
     "command": "bash /home/maru/.claude/statusline-command.sh"
@@ -38,5 +55,9 @@
   },
   "awaySummaryEnabled": false,
   "theme": "auto",
-  "remoteControlAtStartup": false
+  "switchModelsOnFlag": false,
+  "remoteControlAtStartup": false,
+  "skillOverrides": {
+    "anthropic-skills:xlsx": "off"
+  }
 }
