@@ -37,6 +37,7 @@ IDLE_LABEL      = "Gitlab"
 GITLAB_ICON    = ""   # fa-brands gitlab
 RUNNING_ICON   = ""   # fa-solid hourglass-half
 FAILED_ICON    = ""   # fa-solid fire
+MR_ICON        = "\ue13c"
 MINUTES_ICON   = ""   # fa-solid clock
 NO_TOKEN_LABEL = "no GITLAB_TOKEN in ~/.env"
 
@@ -60,6 +61,17 @@ query($group: ID!, $after: String) {
           }
         }
       }
+    }
+  }
+}
+"""
+
+MR_QUERY = """
+query($group: ID!) {
+  group(fullPath: $group) {
+    mergeRequests(state: opened, includeSubgroups: true, first: 1, sort: UPDATED_DESC) {
+      count
+      nodes { iid title webUrl project { name } }
     }
   }
 }
@@ -111,6 +123,10 @@ def projects():
         after = page["pageInfo"]["endCursor"]
 
 
+def merge_requests():
+    return graphql(MR_QUERY, {"group": GROUP})["group"]["mergeRequests"]
+
+
 def minutes_left():
     try:
         cached = json.loads(MIN_CACHE.read_text())
@@ -157,11 +173,22 @@ def stage(pipeline):
     return ""
 
 
-def name(pipeline):
-    label = pipeline["project"]["name"]
+def shorten(label):
     if len(label) > NAME_LIMIT:
         return label[:NAME_LIMIT - 1] + "…"
     return label
+
+
+def name(pipeline):
+    return shorten(pipeline["project"]["name"])
+
+
+def merge_segment(mrs):
+    mr = mrs["nodes"][0]
+    label = f'{mr["project"]["name"]} !{mr["iid"]} — "{shorten(mr["title"])}"'
+    if mrs["count"] == 1:
+        return f"{MR_ICON} {label}"
+    return f"{MR_ICON} ({mrs['count']}) {label}"
 
 
 def newest_first(pipelines):
@@ -202,12 +229,14 @@ def latest_failure(project):
     return None
 
 
-def target(found):
+def target(found, mrs):
     # Click-left lands on whatever the bar is currently showing.
     for state in ("running", "failed"):
         if found[state]:
             newest = newest_first(found[state])[0]
             return "https://gitlab.com" + (failed_job(newest) or newest["path"])
+    for mr in mrs["nodes"]:
+        return mr["webUrl"]
     return GROUP_URL.format(GROUP)
 
 
@@ -229,14 +258,15 @@ def render():
     if found["running"]:
         newest = newest_first(found["running"])[0]
         running_for = f"{stage(newest)} {duration(newest)}"
-    URL_CACHE.write_text(target(found))
+    mrs = merge_requests()
+    URL_CACHE.write_text(target(found, mrs))
 
     # The logo only earns space when there is nothing else to say; otherwise the
     # per-state icons already identify the module.
     parts = []
     prefix = ""
 
-    if not found["running"] and not found["failed"]:
+    if not found["running"] and not found["failed"] and not mrs["count"]:
         prefix = f"{GITLAB_ICON}  "
         parts.append(IDLE_LABEL)
     elif found["running"]:
@@ -244,6 +274,9 @@ def render():
 
     if found["failed"]:
         parts.append(segment(FAILED_ICON, totals["failed"], found["failed"]))
+
+    if mrs["count"]:
+        parts.append(merge_segment(mrs))
 
     # The quota only earns bar space once it is nearly out.
     left = minutes_left()
