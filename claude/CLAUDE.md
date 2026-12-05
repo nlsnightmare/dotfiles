@@ -3,6 +3,7 @@
 - Always start the answer with "CLAUDE:".
 - When it's time to answer me give me a brief TLDR answer, and only elaborate if asked.
 - Never ever commit or push on git unless explicitly asked.
+- Whenever you commit, print the full commit message on screen.
 - NEVER change anything on my home system unless explicitly asked.
 - A question is not an instruction. "can you X?", "is it possible to X?", "do you support X?" means answer me — do NOT do X. Ask before acting.
 - NEVER add comments. Docblocks don't count as comments; add them without asking.
