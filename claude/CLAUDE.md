@@ -19,6 +19,8 @@
 - You MUST load the matching style skill (`angular-style`, `php-laravel-style`) before writing, reviewing or refactoring any code in that stack. No exceptions, even for one-liners.
 - Prefer early returns over wrapping code in an `if`.
 - Prefer intermediate (explaining) variables over inlining long expressions, nested calls or method chains.
+- Split up long lines of code (over ~120 characters): break arguments, array items, conditions and chained calls onto their own lines.
+- When multiple calls are chained on the same object (e.g. `a.map(...).filter(...).reduce(...)`), put each call on its own line, even if the line is short.
 
 ## CSS
 
