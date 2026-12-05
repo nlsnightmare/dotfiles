@@ -61,6 +61,9 @@ private readonly users = this.userService.users();
 - No nested pipes: flatten operators into the outer `pipe()` instead of piping the
   inner observable (`switchMap(f => this.x.index(f)), map(r => r.data)`, not
   `switchMap(f => this.x.index(f).pipe(map(r => r.data)))`).
+- No helper functions that build observables. Declare the stream as a `$` field
+  (`private page$ = this.nextPage$.pipe(scan(page => page + 1, 1), startWith(1));`),
+  not `private pages = () => this.nextPage$.pipe(...)`.
 - `.subscribe()` is forbidden. Only when truly unavoidable (sockets, DOM/event
   streams) subscribe with `takeUntilDestroyed()`. Never `takeUntil` + `destroy$`
   or `ngOnDestroy` unsubscribes.
@@ -213,7 +216,7 @@ export type ChargeType = (typeof ChargeTypes)[number];
 - Absolute imports: `src/app/...`, never relative `../`.
 - Prettier (config in package.json): double quotes, 120 columns, `arrowParens: avoid`.
 - Brace-less single-line `if` is fine: `if (user) this.email.set(user.id);`
-- Private helpers are arrow fields: `` private url = () => `${this.company.baseUrl()}/x`; ``
+- Private helpers are plain methods, not arrow fields: `` private url() { return `${this.company.baseUrl()}/x`; } ``
 - No comments.
 
 ### SCSS

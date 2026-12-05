@@ -2,7 +2,7 @@
 
 - Always start the answer with "CLAUDE:".
 - When it's time to answer me give me a brief TLDR answer, and only elaborate if asked.
-- Never ever commit or push on git.
+- Never ever commit or push on git unless explicitly asked.
 - NEVER change anything on my home system unless explicitly asked.
 - A question is not an instruction. "can you X?", "is it possible to X?", "do you support X?" means answer me — do NOT do X. Ask before acting.
 - NEVER add comments. Docblocks don't count as comments; add them without asking.
@@ -16,8 +16,8 @@
 # Coding Rules
 
 - You MUST load the matching style skill (`angular-style`, `php-laravel-style`) before writing, reviewing or refactoring any code in that stack. No exceptions, even for one-liners.
-- The shorter the code, the better
 - Prefer early returns over wrapping code in an `if`.
+- Prefer intermediate (explaining) variables over inlining long expressions, nested calls or method chains.
 
 ## CSS
 

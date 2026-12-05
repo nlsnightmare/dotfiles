@@ -6,9 +6,9 @@ size   = 10.0
 offset = { x = 0, y = 0 }
 # normal = { family = "Fira Code Nerd Font Mono"}
 # normal = { family = "JetBrainsMonoNl Nerd Font Mono", style = "Semibold"}
-# normal = { family = "Iosevka Nerd Font Mono", style = "Semibold"}
+normal = { family = "Iosevka Nerd Font Mono", style = "Semibold"}
 # normal = { family = "IBM Plex Mono", style = "Semibold" }
-normal = { family = "Cascadia Mono" }
+# normal = { family = "Cascadia Mono" }
 
 [window]
 padding = { x = 10, y = 10}
@@ -16,8 +16,8 @@ padding = { x = 10, y = 10}
 [general]
 # import = ["themes/catppuccin-frappe.toml"]
 # import = ["themes/catppuccin-latte.toml"]
-# import = ["themes/catppuccin-mocha.toml"]
-import = ["themes/challenger-deep.toml"]
+import = ["themes/catppuccin-mocha.toml"]
+# import = ["themes/challenger-deep.toml"]
 # import = ["themes/nightfox.toml"]
 # import = ["themes/ayu-mirage.toml"]
 # import = ["themes/everblush.toml"]

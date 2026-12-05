@@ -30,6 +30,7 @@ Folder names vary slightly per project (`UseCase` singular, `Mappers` instead of
   not `public function execute()`. `private`/`protected` are still written out.
 - Constructor property promotion always; empty bodies close as `) {}` on the
   closing-paren line. Named arguments at call sites are encouraged.
+- Always write `Self`, never `self`: `new Self(...)`, `Self::query()`, `: Self`.
 - Column-align `=>` in arrays, `match` arms and route tables.
 - Brace-less single-line `if` is fine for guards: `if (!is_array($v)) $v = [$v];`
 - Prefer `abort_if` / `throw_if` over `abort_unless` / `throw_unless`:
@@ -41,10 +42,15 @@ Folder names vary slightly per project (`UseCase` singular, `Mappers` instead of
 - Pick conditional values with a default variable plus a one-line guard, not a ternary:
   `$url = $this->url; if ($isDemo) $url = $this->devUrl;`
 - Side-effect loops use `foreach`, not `Collection::each()` closures.
+- Prefer `filter()` over `reject()`: `->filter(fn($i) => !$i->isHidden())`, not
+  `->reject(fn($i) => $i->isHidden())`.
+- Never call a plain `filter()` without a callback; use `whereNotNull()` to drop nulls:
+  `collect(Cache::many($keys))->whereNotNull()`, not `->filter()`.
 - Avoid one-line helpers — inline them. When a helper is needed, make it a method or
   function, not a closure variable (`$fn = fn() => ...`).
 - Never call `@deprecated` code; check before calling (`HasUUID::getId()` → `->id`).
 - `Cache::` facade, not the `cache()` helper.
+- Dispatch jobs with the `dispatch(new XxxJob(...))` helper, not the static `XxxJob::dispatch(...)`.
 - Artisan commands use the newer APIs: Laravel Prompts `progress()`, not
   `$this->output->createProgressBar()`.
 - No `declare(strict_types=1)`. Don't reorder imports. Don't add `final` reflexively.
@@ -82,6 +88,12 @@ Plain PHP objects, not Eloquent. See `app/Domain/Panel/Company.php`.
 - Getters (`getStatus()`), not accessors.
 - Enums live beside their domain, never in an `app/Enums` folder. Use native backed
   enums; `myclabs/php-enum` is legacy — don't write new ones.
+- No query results in the domain: entities and their constructors never take
+  query-derived data (e.g. ancestor ids). Checks that need a query go in the controller.
+- An entity with variants gets a subclass. The base class never references it; the
+  subclass is built through its own public constructor.
+- Narrow with `instanceof` and move variant-only properties to the subclass, never a
+  `@property-read` docblock. Mark overrides with `#[Override]` (`use Override;`).
 
 ### Use cases
 
@@ -103,8 +115,22 @@ Plain PHP objects, not Eloquent. See `app/Domain/Panel/Company.php`.
   method). Member order is ide-helper docblock → traits → properties → `boot()` → helpers/scopes/accessors → relations last.
 - Filter query strings with an `App\Filters\XxxFilters` object — each public method
   is a request key in snake_case (`status_not_in`) applied to `$this->builder`.
-- `Model::query()` for autocompletion; cast booleans to `bool`. Exception: create with
-  `Model::create([...])`, never `Model::query()->create([...])`.
+- `Model::query()` for autocompletion, unless the statement is single line; cast booleans to `bool`.
+- Look up by primary key with `find($id)` or `whereId($id)`, never `whereKey($id)`.
+- A repository has a `private static function query()` that applies its standard eager
+  loads; every finder starts from it (`Self::query($selection)->find($id)`).
+- Load related rows through Eloquent relations and `with()`, not a separate query
+  grouped by foreign key. Chain `with()` on the builder and constrain inline
+  (`->with(['prices' => fn($q) => $q->whereIn('product_id', $ids)])`) instead of
+  assembling a relations array.
+- Tri-state selectors (`null` = all, empty = none, list = filter) spell out each case:
+  `if ($ids === null) {...} else if ($ids->isNotEmpty()) {...}` — no `!$ids?->isEmpty()`
+  or nested `when()`.
+- Mapping lives in `app/Repositories/<Feature>/Mappers/XxxMapper.php`, one per entity,
+  with `static function toArray()` / `toDomain()` (see `Invoicing/Mappers`). Repositories
+  never build domain objects or row arrays inline.
+- `toDomain()` reads relations; optional ones are mapped only if `relationLoaded()`, so
+  it never lazy-loads.
 - Never touch a relation just to test existence — check the foreign key.
 - Queue jobs take scalar ids, not models.
 - Large datasets go through a `LazyCollection` (`->lazy()`, `->lazyById()`, `->cursor()`),
@@ -120,13 +146,18 @@ Plain PHP objects, not Eloquent. See `app/Domain/Panel/Company.php`.
   (`ExportController::export()`), not `__invoke()`.
 - Validate with a `Spatie\LaravelData\Data` class in `app/Http/Requests/<Feature>/`
   — entry point suffixed `Request`, nested DTOs suffixed `Data` in a `Data/`
-  subfolder, rules in a static `rules()`. Array-of-rules form, not pipe strings.
-  `FormRequest` and inline `$request->validate()` are legacy. Custom rules in `app/Rules/`.
+  subfolder. Prefer spatie validation attributes on the properties (`#[Required]`,
+  `#[Max(255)]`, `#[Exists('users', 'id')]`) over a static `rules()`; fall back to
+  `rules()` only for what attributes can't express (e.g. context-dependent rules),
+  and then use the array-of-rules form, not pipe strings. `FormRequest` and inline `$request->validate()` are legacy. Custom rules in `app/Rules/`.
 - `routes/` is split by audience, not version (`api.php`, `company.php`,
   `panel.php`, `headless.php`). Use `[Controller::class, 'method']`; the
   `'Foo@bar'` + `'namespace' =>` group form is legacy. Prefer `apiResource`.
   `companyId` / `branchId` come from the `AccessToken`, not the URL.
 - Document endpoints with Scribe (`@group`, `@response`, `@responseFile`).
+- When asked to put something in `GET /api/XXX`, it's most likely a throwaway test
+  endpoint: put the logic directly in the route closure. Don't create a use case,
+  controller, request DTO or Scribe docs for it.
 
 ### Response DTOs
 

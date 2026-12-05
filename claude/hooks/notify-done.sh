@@ -5,4 +5,4 @@ start=$(jq -r 'select(.type=="user" and (.message.content|type)=="string" and (.
 [ -n "$start" ] || exit 0
 elapsed=$(( $(date +%s) - $(date -d "$start" +%s) ))
 [ "$elapsed" -gt 120 ] || exit 0
-notify-send -i /usr/share/icons/Colloid-Light/apps/scalable/claude.svg "Claude Code" "Done in $((elapsed / 60))m $((elapsed % 60))s ($(basename "$(jq -r '.cwd' <<<"$(tail -1 "$t")")"))"
+notify-send -i /home/maru/.local/share/icons/claude.png "Claude Code" "Done in $((elapsed / 60))m $((elapsed % 60))s ($(basename "$(jq -r '.cwd' <<<"$(tail -1 "$t")")"))"

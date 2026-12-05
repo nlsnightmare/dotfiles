@@ -1,15 +1,20 @@
-# Install possibly missing zsh 
-if [[ ! -d ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-autosuggestions ]]; then
-  git clone https://github.com/zsh-users/zsh-autosuggestions ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-autosuggestions
+ZSH_PLUGIN_ROOT="/home/maru/.oh-my-zsh/custom/plugins"
+
+if [[ ! -d $ZSH_PLUGIN_ROOT/zsh-autosuggestions ]]; then
+  git clone https://github.com/zsh-users/zsh-autosuggestions $ZSH_PLUGIN_ROOT/zsh-autosuggestions
 fi
 
-if [[ ! -d ${ZSH_CUSTOM:-${ZSH:-~/.oh-my-zsh}/custom}/plugins/zsh-completions ]]; then
-  git clone https://github.com/zsh-users/zsh-completions.git ${ZSH_CUSTOM:-${ZSH:-~/.oh-my-zsh}/custom}/plugins/zsh-completions
+if [[ ! -d $ZSH_PLUGIN_ROOT/zsh-completions ]]; then
+  git clone https://github.com/zsh-users/zsh-completions.git $ZSH_PLUGIN_ROOT/zsh-completions
+fi
+
+if [[ ! -d $ZSH_PLUGIN_ROOT/artisan ]]; then
+	git clone https://github.com/jessarcher/zsh-artisan.git $ZSH_PLUGIN_ROOT/artisan
 fi
 
 
-if [[ ! -d ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-syntax-highlighting ]]; then
-  git clone https://github.com/zsh-users/zsh-syntax-highlighting.git ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-syntax-highlighting
+if [[ ! -d $ZSH_PLUGIN_ROOT/zsh-syntax-highlighting ]]; then
+  git clone https://github.com/zsh-users/zsh-syntax-highlighting.git $ZSH_PLUGIN_ROOT/zsh-syntax-highlighting
 fi
 
 
@@ -24,6 +29,7 @@ plugins=(
     last-working-dir
     zsh-autosuggestions
     zsh-syntax-highlighting
+    artisan
     # ripgrep
     zsh-completions
 )
@@ -117,7 +123,11 @@ function kubessh {
         namespace='default'
     fi
 
-    kubectl -n $namespace exec -ti deploy/$1 -- bash
+	if [[ $1 == 'payment-gateway-dev' ]]; then
+    kubectl --context=zeus -n $namespace exec -ti deploy/$1  -- bash
+	else
+    kubectl -n $namespace exec -ti deploy/$1  -- bash
+	fi
 }
 
 function note {
