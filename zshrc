@@ -33,6 +33,8 @@ plugins=(
     # ripgrep
     zsh-completions
 )
+# Before compinit, so it picks up completions that user-installed tools (e.g. sentry) put here
+fpath=(~/.local/share/zsh/site-functions $fpath)
 autoload -U compinit && compinit
 source $ZSH/oh-my-zsh.sh
 
