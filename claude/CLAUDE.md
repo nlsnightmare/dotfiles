@@ -3,6 +3,7 @@
 - Start every answer with "CLAUDE:".
 - Answer with a brief TLDR. Elaborate only when asked.
 - A question is not an instruction. "Can you X?", "is it possible to X?" or "do you support X?" means answer me; do NOT do X. Ask before acting.
+- When working through a list of issues, after finishing each one show the full table of the issues still unresolved.
 - A message that is only an @-mentioned handoff file (e.g. `@HANDOFF.md`) means discuss it with me first. Do not edit anything.
 
 # Hard limits
