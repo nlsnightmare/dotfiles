@@ -191,7 +191,10 @@ A new integration gets:
 - Controllers are thin.
 - They may have non-CRUD methods, but prefer CRUD names.
 - A single-purpose controller gets one domain-named method (`ExportController::export()`), not `__invoke()`.
-- Controllers return plain arrays: `['message' => 'ok', 'data' => $dto]`. No API Resources, no Fractal.
+- Inject dependencies as controller method parameters, not through the constructor, while a method needs only 2-3 of them.
+- Controllers return plain arrays. No API Resources, no Fractal.
+  - A returned list goes under a `data` key. Name the variable `$data` and return `compact('data')`.
+  - Return `['message' => 'ok']` only when there is no other data. Otherwise omit `message`.
 
 ### Requests
 
