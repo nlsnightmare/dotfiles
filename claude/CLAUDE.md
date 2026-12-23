@@ -41,5 +41,4 @@
 
 ## C#
 
-- Ternaries are **forbidden**.
-- Do not use pattern matching.
+- Do not use excessive pattern matching.
