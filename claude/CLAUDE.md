@@ -9,6 +9,7 @@
 # Hard limits
 
 - Git: NEVER commit or push unless explicitly asked. Whenever you commit, print the full commit message on screen.
+- Git: NEVER create a new branch unless explicitly asked. Commit on the current one, even if it is `master`.
 - Home system: NEVER change anything on it unless explicitly asked.
 - k8s: NEVER touch the cluster. No kubectl, helm or anything else that talks to it, not even read-only. Give me the commands to run myself instead.
 - `db:wipe`: NEVER run it on any environment, including testing. Give me the command instead.
