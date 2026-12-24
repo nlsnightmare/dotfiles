@@ -1,6 +1,5 @@
 # Responses
 
-- Start every answer with "CLAUDE:".
 - Answer with a brief TLDR. Elaborate only when asked.
 - A question is not an instruction. "Can you X?", "is it possible to X?" or "do you support X?" means answer me; do NOT do X. Ask before acting.
 - When working through a list of issues, after finishing each one show the full table of the issues still unresolved.
@@ -9,6 +8,7 @@
 # Hard limits
 
 - Git: NEVER commit or push unless explicitly asked. Whenever you commit, print the full commit message on screen.
+- Git: a message that is only "save" is an explicit request to commit and push.
 - Git: NEVER create a new branch unless explicitly asked. Commit on the current one, even if it is `master`.
 - Home system: NEVER change anything on it unless explicitly asked.
 - k8s: NEVER touch the cluster. No kubectl, helm or anything else that talks to it, not even read-only. Give me the commands to run myself instead.
