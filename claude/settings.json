@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "timeout 10 git -C /home/maru/Documents/dotfiles pull --ff-only --autostash -q",
+            "command": "flock -w 10 /home/maru/Documents/dotfiles/.git/claude-pull.lock timeout 10 git -C /home/maru/Documents/dotfiles pull --ff-only --autostash -q",
             "async": true
           }
         ]
